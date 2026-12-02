@@ -26,20 +26,23 @@ H2 Database (in-memory)
 
 ## Simplified Tech Stack
 
-### Backend (1.5 hours)
+### Backend (2 hours)
 - ✅ Spring Boot (quick setup)
 - ✅ H2 Database (in-memory, no MySQL setup)
+- ✅ File Upload (multipart/form-data)
+- ✅ PDFBox (extract text from PDFs) - REQUIRED
+- ✅ Tesseract OCR (extract text from scanned images) - REQUIRED
 - ✅ Gemini API (AI extraction)
-- ❌ No PDFBox (skip file upload)
-- ❌ No Tesseract OCR (skip OCR)
-- ❌ No complex validation
+- ✅ Simple validation (required fields, basic math)
 
 ### Frontend (2 hours)
 - ✅ React + Vite (fast setup)
 - ✅ Tailwind CSS (quick styling)
-- ✅ Simple form (paste text)
-- ✅ Show results
-- ✅ Basic list view
+- ✅ File upload (drag & drop)
+- ✅ Show extracted fields
+- ✅ Show validation status
+- ✅ Approve/Flag buttons
+- ✅ Invoice list view
 
 ---
 
@@ -185,16 +188,21 @@ CREATE TABLE invoice (
 
 ## What We're Skipping (For 4-6 Hour Timeline)
 
-❌ **No file upload** - Just paste text  
-❌ **No PDF extraction** - No PDFBox  
-❌ **No OCR** - No Tesseract  
-❌ **No MySQL** - Use H2 in-memory  
-❌ **No complex validation** - Just required fields  
-❌ **No duplicate detection** - Too complex  
-❌ **No review status colors** - Just simple status  
-❌ **No document viewer** - No PDF preview  
-❌ **No advanced UI** - Clean but simple  
+❌ **No MySQL** - Use H2 in-memory (saves setup time)  
+❌ **No complex duplicate detection** - Too time-consuming  
+❌ **No advanced validation engine** - Just basic checks  
+❌ **No multi-page PDF viewer** - Simple preview only  
+❌ **No user authentication** - Focus on core functionality  
 ❌ **No deployment** - Only if time allows  
+❌ **No fancy animations** - Clean UI is enough  
+
+**But we ARE including:**
+✅ File upload (required by problem)
+✅ PDFBox (for text-based PDFs)
+✅ Tesseract OCR (for scanned invoices)
+✅ Gemini AI extraction
+✅ Basic validation
+✅ Approval workflow  
 
 ---
 
