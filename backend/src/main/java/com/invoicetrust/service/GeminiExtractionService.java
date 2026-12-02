@@ -10,7 +10,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Mono;
+
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Service for extracting structured invoice data using Google Gemini AI
@@ -22,6 +25,9 @@ public class GeminiExtractionService {
     
     @Value("${gemini.api.key}")
     private String apiKey;
+
+    @Value("${gemini.api.model:gemini-3.5-flash-lite}")
+    private String model;
     
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
@@ -30,6 +36,7 @@ public class GeminiExtractionService {
         this.webClient = WebClient.builder()
                 .baseUrl("https://generativelanguage.googleapis.com/v1beta")
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .codecs(c -> c.defaultCodecs().maxInMemorySize(16 * 1024 * 1024))
                 .build();
         this.objectMapper = new ObjectMapper();
     }
@@ -38,20 +45,41 @@ public class GeminiExtractionService {
      * Extract structured invoice data from text using Gemini AI
      */
     public ExtractedInvoiceData extractInvoiceData(String invoiceText) {
+        String prompt = buildExtractionPrompt(invoiceText);
+        return callGemini(List.of(Map.of("text", prompt)));
+    }
+
+    /**
+     * Extract structured invoice data directly from an image or scanned PDF using Gemini multimodal
+     */
+    public ExtractedInvoiceData extractInvoiceDataFromFile(byte[] fileBytes, String mimeType) {
+        String prompt = buildExtractionPrompt("(See attached invoice document/image)");
+        String base64Data = Base64.getEncoder().encodeToString(fileBytes);
+        List<Map<String, Object>> parts = List.of(
+                Map.of("text", prompt),
+                Map.of("inlineData", Map.of(
+                        "mimeType", mimeType,
+                        "data", base64Data
+                ))
+        );
+        return callGemini(parts);
+    }
+
+    private ExtractedInvoiceData callGemini(List<Map<String, Object>> parts) {
         if (apiKey == null || apiKey.trim().isEmpty()) {
             log.error("Gemini API key not configured!");
             throw new RuntimeException("Gemini API key not configured. Please set GEMINI_API_KEY environment variable.");
         }
         
         try {
-            log.info("Sending request to Gemini API for invoice extraction...");
+            log.info("Sending request to Gemini API ({}) for invoice extraction...", model);
             
-            String prompt = buildExtractionPrompt(invoiceText);
-            String requestBody = buildRequestBody(prompt);
+            String requestBody = buildRequestBody(parts);
             
             // Call Gemini API
             String response = webClient.post()
-                    .uri("/models/gemini-pro:generateContent?key=" + apiKey)
+                    .uri("/models/" + model + ":generateContent")
+                    .header("x-goog-api-key", apiKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .bodyValue(requestBody)
                     .retrieve()
@@ -115,26 +143,16 @@ public class GeminiExtractionService {
     /**
      * Build Gemini API request body
      */
-    private String buildRequestBody(String prompt) throws Exception {
-        String json = """
-                {
-                  "contents": [
-                    {
-                      "parts": [
-                        {
-                          "text": %s
-                        }
-                      ]
-                    }
-                  ],
-                  "generationConfig": {
-                    "temperature": 0.1,
-                    "maxOutputTokens": 2048
-                  }
-                }
-                """.formatted(objectMapper.writeValueAsString(prompt));
-        
-        return json;
+    private String buildRequestBody(List<Map<String, Object>> parts) throws Exception {
+        Map<String, Object> payload = Map.of(
+                "contents", List.of(Map.of("parts", parts)),
+                "generationConfig", Map.of(
+                        "temperature", 0.1,
+                        "maxOutputTokens", 4096,
+                        "responseMimeType", "application/json"
+                )
+        );
+        return objectMapper.writeValueAsString(payload);
     }
     
     /**
@@ -149,12 +167,20 @@ public class GeminiExtractionService {
             throw new RuntimeException("No candidates in Gemini response");
         }
         
-        String generatedText = candidates.get(0)
+        JsonNode parts = candidates.get(0)
                 .path("content")
-                .path("parts")
-                .get(0)
-                .path("text")
-                .asText();
+                .path("parts");
+
+        String generatedText = "";
+        for (JsonNode part : parts) {
+            if (!part.path("thought").asBoolean(false) && part.hasNonNull("text")) {
+                generatedText = part.path("text").asText();
+                break;
+            }
+        }
+        if (generatedText.isEmpty() && !parts.isEmpty()) {
+            generatedText = parts.get(parts.size() - 1).path("text").asText();
+        }
         
         log.debug("Generated text: {}", generatedText);
         

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { invoiceApi, Invoice } from '../services/api';
+import { invoiceApi } from '../services/api';
+import type { Invoice } from '../types/invoice';
 
 export default function InvoiceListPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -9,27 +10,38 @@ export default function InvoiceListPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    loadInvoices();
-  }, []);
+    let cancelled = false;
 
-  const loadInvoices = async () => {
-    try {
-      const response = await invoiceApi.getAllInvoices();
-      if (response.success) {
-        // Sort by created date (newest first)
-        const sorted = response.data.sort((a, b) => 
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
-        setInvoices(sorted);
-      } else {
-        setError(response.message);
+    const loadInvoices = async () => {
+      try {
+        const response = await invoiceApi.getAllInvoices();
+        if (cancelled) return;
+        if (response.success) {
+          // Sort by created date (newest first)
+          const sorted = [...response.data].sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          setInvoices(sorted);
+        } else {
+          setError(response.message);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setError(err.response?.data?.message || 'Failed to load invoices');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load invoices');
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+
+    void loadInvoices();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const getStatusColor = (status: string) => {
     if (status === 'SAFE_TO_APPROVE') return 'bg-green-100 text-green-800';

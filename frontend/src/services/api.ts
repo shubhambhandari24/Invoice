@@ -1,42 +1,16 @@
 import axios from 'axios';
+import type { Invoice, ApiResponse } from '../types/invoice';
 
 // Create axios instance with base URL
 const api = axios.create({
-  baseURL: 'http://localhost:8080/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api',
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Invoice types
-export interface Invoice {
-  id: number;
-  originalFilename: string;
-  fileType: string;
-  vendorName: string | null;
-  invoiceNumber: string | null;
-  invoiceDate: string | null;
-  dueDate: string | null;
-  subtotal: number | null;
-  taxAmount: number | null;
-  totalAmount: number | null;
-  currency: string | null;
-  lineItemsJson: string | null;
-  validationStatus: string;
-  validationMessages: string | null;
-  approvalStatus: string;
-  reviewedBy: string | null;
-  reviewNotes: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ApiResponse<T> {
-  success: boolean;
-  message: string;
-  data: T;
-  timestamp: string;
-}
+// Re-export types
+export type { Invoice, ApiResponse };
 
 // API functions
 export const invoiceApi = {

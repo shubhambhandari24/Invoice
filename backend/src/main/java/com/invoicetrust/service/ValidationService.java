@@ -2,15 +2,15 @@ package com.invoicetrust.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.invoicetrust.dto.ExtractedInvoiceData;
 import com.invoicetrust.entity.Invoice;
+import com.invoicetrust.repository.InvoiceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +24,9 @@ public class ValidationService {
     
     @Value("${validation.rounding.tolerance:0.05}")
     private double roundingTolerance;
+
+    @Autowired
+    private InvoiceRepository invoiceRepository;
     
     private final ObjectMapper objectMapper = new ObjectMapper();
     
@@ -60,6 +63,9 @@ public class ValidationService {
         if (invoice.getLineItemsJson() != null && !invoice.getLineItemsJson().trim().isEmpty()) {
             validateLineItems(invoice, issues);
         }
+
+        // Duplicate invoice detection
+        checkForDuplicates(invoice, issues);
         
         // Determine validation status
         if (issues.isEmpty()) {
@@ -113,8 +119,10 @@ public class ValidationService {
                 BigDecimal lineItemsSum = BigDecimal.ZERO;
                 
                 for (JsonNode item : lineItemsNode) {
-                    BigDecimal amount = new BigDecimal(item.get("amount").asText());
-                    lineItemsSum = lineItemsSum.add(amount);
+                    if (item.hasNonNull("amount")) {
+                        BigDecimal amount = new BigDecimal(item.get("amount").asText());
+                        lineItemsSum = lineItemsSum.add(amount);
+                    }
                 }
                 
                 // Compare with subtotal
@@ -135,6 +143,48 @@ public class ValidationService {
         } catch (Exception e) {
             log.error("Error validating line items: {}", e.getMessage());
             issues.add("Could not validate line items");
+        }
+    }
+
+    /**
+     * Check for exact or possible duplicate invoices already in the database
+     */
+    private void checkForDuplicates(Invoice invoice, List<String> issues) {
+        String vendor = invoice.getVendorName() != null ? invoice.getVendorName().trim() : "";
+        String invoiceNum = invoice.getInvoiceNumber() != null ? invoice.getInvoiceNumber().trim() : "";
+
+        if (!vendor.isEmpty() && !invoiceNum.isEmpty()) {
+            List<Invoice> exactMatches = invoiceRepository
+                    .findByVendorNameIgnoreCaseAndInvoiceNumberIgnoreCase(vendor, invoiceNum);
+            for (Invoice match : exactMatches) {
+                if (invoice.getId() == null || !invoice.getId().equals(match.getId())) {
+                    String message = String.format(
+                            "Duplicate invoice detected: Invoice #%s from %s already exists (Record #%d, Status: %s)",
+                            match.getInvoiceNumber(), match.getVendorName(), match.getId(), match.getApprovalStatus()
+                    );
+                    issues.add(message);
+                    log.warn(message);
+                    return;
+                }
+            }
+        }
+
+        if (!vendor.isEmpty() && invoice.getTotalAmount() != null && invoice.getInvoiceDate() != null) {
+            List<Invoice> possibleMatches = invoiceRepository
+                    .findByVendorNameIgnoreCaseAndTotalAmountAndInvoiceDate(
+                            vendor, invoice.getTotalAmount(), invoice.getInvoiceDate());
+            for (Invoice match : possibleMatches) {
+                if (invoice.getId() == null || !invoice.getId().equals(match.getId())) {
+                    String message = String.format(
+                            "Possible duplicate: %s already has an invoice for $%.2f dated %s (Record #%d, Invoice #%s)",
+                            match.getVendorName(), match.getTotalAmount(), match.getInvoiceDate(),
+                            match.getId(), match.getInvoiceNumber() != null ? match.getInvoiceNumber() : "N/A"
+                    );
+                    issues.add(message);
+                    log.warn(message);
+                    return;
+                }
+            }
         }
     }
 }

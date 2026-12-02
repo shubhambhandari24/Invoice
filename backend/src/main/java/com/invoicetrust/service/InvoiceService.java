@@ -22,6 +22,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -64,15 +65,21 @@ public class InvoiceService {
         String filePath = saveFile(file);
         invoice.setFilePath(filePath);
         
-        // Step 1: Extract text from document
-        log.info("Step 1: Extracting text from document...");
-        String extractedText = documentProcessor.extractText(file);
-        invoice.setExtractedText(extractedText);
-        log.info("Extracted {} characters of text", extractedText.length());
-        
-        // Step 2: Extract structured data using Gemini AI
-        log.info("Step 2: Extracting structured data with Gemini AI...");
-        ExtractedInvoiceData extractedData = geminiService.extractInvoiceData(extractedText);
+        // Step 1 & 2: Extract text (when available) and parse structured data via Gemini AI
+        log.info("Step 1: Inspecting document for text extraction...");
+        Optional<String> extractedTextOpt = documentProcessor.tryExtractText(file);
+        ExtractedInvoiceData extractedData;
+        if (extractedTextOpt.isPresent()) {
+            String extractedText = extractedTextOpt.get();
+            invoice.setExtractedText(extractedText);
+            log.info("Extracted {} characters of text; calling Gemini text extraction...", extractedText.length());
+            extractedData = geminiService.extractInvoiceData(extractedText);
+        } else {
+            String mimeType = documentProcessor.resolveMimeType(file);
+            invoice.setExtractedText("[Processed via Gemini Vision multimodal extraction (" + mimeType + ")]");
+            log.info("Using Gemini multimodal extraction for {} ({})...", file.getOriginalFilename(), mimeType);
+            extractedData = geminiService.extractInvoiceDataFromFile(file.getBytes(), mimeType);
+        }
         
         // Store Gemini response
         invoice.setGeminiResponse(objectMapper.writeValueAsString(extractedData));
@@ -148,14 +155,16 @@ public class InvoiceService {
         
         // Check if safe to approve
         if ("NEEDS_REVIEW".equals(invoice.getValidationStatus())) {
-            // Parse validation messages
+            List<?> issues = List.of();
             try {
-                List<?> issues = objectMapper.readValue(invoice.getValidationMessages(), List.class);
-                if (!issues.isEmpty()) {
-                    throw new RuntimeException("Cannot approve invoice with validation issues. Please review and fix issues first.");
+                if (invoice.getValidationMessages() != null) {
+                    issues = objectMapper.readValue(invoice.getValidationMessages(), List.class);
                 }
             } catch (Exception e) {
-                log.warn("Could not parse validation messages, proceeding with approval");
+                log.warn("Could not parse validation messages: {}", e.getMessage());
+            }
+            if (!issues.isEmpty()) {
+                throw new RuntimeException("Cannot approve invoice with validation issues. Please review and fix issues first.");
             }
         }
         

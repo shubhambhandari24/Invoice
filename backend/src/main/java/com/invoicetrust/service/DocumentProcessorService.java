@@ -2,6 +2,7 @@ package com.invoicetrust.service;
 
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.TesseractException;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.slf4j.Logger;
@@ -13,6 +14,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.Optional;
 
 /**
  * Service for extracting text from documents
@@ -25,6 +27,7 @@ public class DocumentProcessorService {
     private static final Logger log = LoggerFactory.getLogger(DocumentProcessorService.class);
     
     private final Tesseract tesseract;
+    private boolean tessDataConfigured = false;
     
     public DocumentProcessorService() {
         // Initialize Tesseract
@@ -46,6 +49,7 @@ public class DocumentProcessorService {
                 File tessDataDir = new File(path);
                 if (tessDataDir.exists()) {
                     tesseract.setDatapath(path);
+                    tessDataConfigured = true;
                     log.info("Tesseract data path set to: {}", path);
                     break;
                 }
@@ -57,6 +61,55 @@ public class DocumentProcessorService {
         tesseract.setLanguage("eng");
         tesseract.setPageSegMode(1); // Automatic page segmentation with OSD
         tesseract.setOcrEngineMode(1); // Neural nets LSTM engine only
+    }
+
+    /**
+     * Try to extract text from a document when possible (text-based PDF, or local Tesseract OCR if available).
+     * Returns empty if the document is an image or scanned PDF and should be processed directly via Gemini Vision.
+     */
+    public Optional<String> tryExtractText(MultipartFile file) throws IOException {
+        String filename = file.getOriginalFilename();
+        String fileType = getFileType(filename);
+
+        if ("PDF".equals(fileType)) {
+            try (PDDocument document = Loader.loadPDF(file.getBytes())) {
+                PDFTextStripper stripper = new PDFTextStripper();
+                String text = stripper.getText(document);
+                if (text != null && text.trim().length() > 50) {
+                    log.info("Successfully extracted text from PDF using PDFBox");
+                    return Optional.of(text.trim());
+                }
+                log.info("PDF has little or no embedded text (scanned PDF); using vision/OCR path");
+            }
+        }
+
+        if (tessDataConfigured) {
+            try {
+                String ocrText = extractFromImage(file);
+                if (ocrText != null && !ocrText.trim().isEmpty()) {
+                    return Optional.of(ocrText.trim());
+                }
+            } catch (Exception e) {
+                log.warn("Local Tesseract OCR failed ({}); falling back to Gemini multimodal extraction", e.getMessage());
+            }
+        }
+
+        return Optional.empty();
+    }
+
+    /**
+     * Resolve MIME type for Gemini multimodal inlineData
+     */
+    public String resolveMimeType(MultipartFile file) {
+        String contentType = file.getContentType();
+        if (contentType != null && !contentType.isBlank() && !"application/octet-stream".equals(contentType)) {
+            return contentType;
+        }
+        String filename = file.getOriginalFilename() != null ? file.getOriginalFilename().toLowerCase() : "";
+        if (filename.endsWith(".pdf")) return "application/pdf";
+        if (filename.endsWith(".png")) return "image/png";
+        if (filename.endsWith(".jpg") || filename.endsWith(".jpeg")) return "image/jpeg";
+        return "application/octet-stream";
     }
     
     /**
@@ -88,7 +141,7 @@ public class DocumentProcessorService {
      * If PDF contains no text (scanned), fallback to OCR
      */
     private String extractFromPDF(MultipartFile file) throws IOException {
-        try (PDDocument document = PDDocument.load(file.getInputStream())) {
+        try (PDDocument document = Loader.loadPDF(file.getBytes())) {
             PDFTextStripper stripper = new PDFTextStripper();
             String text = stripper.getText(document);
             

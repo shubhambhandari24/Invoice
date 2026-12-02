@@ -1,0 +1,54 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 553 >>
+stream
+BT
+/F1 11 Tf
+50 760 Td
+16 TL
+(INVOICE) Tj
+T* () Tj
+T* (Metro Stationery Ltd) Tj
+T* (45 Market Road, Springfield) Tj
+T* () Tj
+T* (Invoice Number: INV-2026-101) Tj
+T* (Invoice Date: 2026-11-15) Tj
+T* (Due Date: 2026-12-15) Tj
+T* (Bill To: City Council Accounts Payable) Tj
+T* () Tj
+T* (ITEMS:) Tj
+T* (Copy Paper Boxes         10    $30.00    $300.00) Tj
+T* (Ballpoint Pen Packs       6    $20.00    $120.00) Tj
+T* (Archiving Folders        18    $10.00    $180.00) Tj
+T* () Tj
+T* (Subtotal: $600.00) Tj
+T* (Tax \(8%\): $48.00) Tj
+T* (TOTAL: $648.00) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000845 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+915
+%%EOF
