@@ -1,4 +1,4 @@
-# SmartDocs Developer Challenge: [Your Name]
+# SmartDocs Developer Challenge: SHUBHAM
 
 > **InvoiceTrust AI** — An AI-assisted invoice extraction and deterministic validation web tool built for a city council accounts payable team.
 
