@@ -1,0 +1,31 @@
+INVOICE
+
+ABC Corporation
+123 Main Street
+New York, NY 10001
+Tax ID: 12-3456789
+
+BILL TO:
+City Council - Accounts Payable
+456 Government Avenue
+Springfield, IL 62701
+
+Invoice Number: INV-2024-001
+Invoice Date: December 1, 2024
+Due Date: December 31, 2024
+PO Number: PO-2024-567
+
+ITEMS:
+Description                 Qty    Unit Price    Amount
+Office Supplies             10     $25.00        $250.00
+Printer Paper (Reams)       5      $15.00        $75.00
+Toner Cartridges            3      $50.00        $150.00
+
+                           Subtotal:    $475.00
+                           Tax (5%):    $23.75
+                           TOTAL:       $498.75
+
+Payment Terms: Net 30 Days
+Please remit payment to: ABC Corporation, Account #123456789
+
+Thank you for your business!
